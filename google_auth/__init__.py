@@ -32,9 +32,21 @@ Google Auth Lib - 独立可复用的 Google OAuth 认证库
             storage=storage
         )
         return jsonify({'success': True, 'user': user.to_dict()})
+
+用法示例（多平台社交登录）：
+    from google_auth.social_auth import SocialAuthManager, SocialLoginConfig
+    from google_auth.flask_social import SocialAuthFlask
+
+    config = SocialLoginConfig.from_env()
+    social_auth = SocialAuthFlask(app, config=config)
+
+    # 验证 token
+    user_info = SocialAuthManager.verify('google', token)
+    user_info = SocialAuthManager.verify('facebook', token)
+    user_info = SocialAuthManager.verify('github', token)
 """
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 __author__ = "yhzhu"
 
 from .config import GoogleAuthConfig
@@ -42,7 +54,16 @@ from .core import GoogleAuthFlow, verify_credential
 from .storage import BaseStorage, JsonFileStorage, MemoryStorage
 from .user import GoogleUser
 
+# 社交登录模块
+from .social_auth import (
+    SocialAuthProvider,
+    SocialAuthManager,
+    SocialLoginConfig,
+    verify_social_token,
+)
+
 __all__ = [
+    # Google OAuth
     "GoogleAuthFlow",
     "GoogleAuthConfig",
     "GoogleUser",
@@ -50,4 +71,9 @@ __all__ = [
     "BaseStorage",
     "JsonFileStorage",
     "MemoryStorage",
+    # 社交登录
+    "SocialAuthProvider",
+    "SocialAuthManager",
+    "SocialLoginConfig",
+    "verify_social_token",
 ]
