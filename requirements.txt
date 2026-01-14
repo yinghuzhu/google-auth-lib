@@ -1,0 +1,14 @@
+# Google Auth Lib - 依赖
+
+# HTTP 请求
+requests>=2.28.0
+
+# Google Auth（验证 JWT）
+google-auth>=3.0.0
+
+# Flask 集成（可选）
+flask>=2.0.0
+
+# 开发依赖
+pytest>=7.0.0
+pytest-cov>=4.0.0
