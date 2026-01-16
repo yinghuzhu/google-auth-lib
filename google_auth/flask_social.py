@@ -175,6 +175,9 @@ DEFAULT_SOCIAL_LOGIN_TEMPLATE = """
             {% if 'google' in enabled_providers %}
             (function() {
                 const googleClientId = '{{ google_client_id }}';
+                const oneTapEnabled = {{ 'true' if google_one_tap_enabled else 'false' }};
+                const oneTapAutoSelect = {{ 'true' if google_one_tap_auto_select else 'false' }};
+                const oneTapCancelOnTapOutside = {{ 'true' if google_one_tap_cancel_on_tap_outside else 'false' }};
 
                 function handleCredentialResponse(response) {
                     fetch('{{ verify_url }}', {
@@ -199,21 +202,43 @@ DEFAULT_SOCIAL_LOGIN_TEMPLATE = """
                     });
                 }
 
+                // One Tap 状态通知回调
+                function handleOneTapNotification(notification) {
+                    console.log('One Tap notification:', notification);
+                    if (notification.isNotDisplayed()) {
+                        console.log('One Tap not displayed');
+                    } else if (notification.isSkippedMoment()) {
+                        console.log('One Tap skipped');
+                    } else if (notification.isDismissedMoment()) {
+                        console.log('One Tap dismissed');
+                    }
+                }
+
                 // 加载 Google GIS SDK
                 const script = document.createElement('script');
                 script.src = 'https://accounts.google.com/gsi/client';
                 script.async = true;
                 script.defer = true;
                 script.onload = function() {
+                    // 初始化 Google Identity Services
                     google.accounts.id.initialize({
                         client_id: googleClientId,
                         callback: handleCredentialResponse,
-                        auto_prompt: false
+                        auto_select: oneTapAutoSelect,
+                        cancel_on_tap_outside: oneTapCancelOnTapOutside
                     });
+
+                    // 渲染 Google 登录按钮
                     google.accounts.id.renderButton(
                         document.getElementById('google-button'),
                         { theme: 'outline', size: 'large', width: 300 }
                     );
+
+                    // 显示 Google One Tap 提示（如果启用）
+                    if (oneTapEnabled) {
+                        google.accounts.id.prompt(handleOneTapNotification);
+                        console.log('[Google One Tap] Prompt initialized');
+                    }
                 };
                 document.head.appendChild(script);
             })();
@@ -238,6 +263,9 @@ class SocialAuthFlask:
         app: Optional[Flask] = None,
         config: Optional[SocialLoginConfig] = None,
         session_key: str = "social_auth_user",
+        google_one_tap_enabled: bool = True,
+        google_one_tap_auto_select: bool = False,
+        google_one_tap_cancel_on_tap_outside: bool = True,
     ):
         """
         初始化社交登录
@@ -246,10 +274,16 @@ class SocialAuthFlask:
             app: Flask 应用实例
             config: 社交登录配置
             session_key: Session 键名
+            google_one_tap_enabled: 是否启用 Google One Tap 自动弹出
+            google_one_tap_auto_select: 是否自动选择已登录账号
+            google_one_tap_cancel_on_tap_outside: 点击外部是否关闭提示
         """
         self.config = config or SocialLoginConfig.from_env()
         self.session_key = session_key
         self.app = None
+        self.google_one_tap_enabled = google_one_tap_enabled
+        self.google_one_tap_auto_select = google_one_tap_auto_select
+        self.google_one_tap_cancel_on_tap_outside = google_one_tap_cancel_on_tap_outside
 
         if app is not None:
             self.init_app(app)
@@ -294,6 +328,10 @@ class SocialAuthFlask:
                 verify_url=url_for('social_auth_verify'),
                 logout_url=url_for('social_logout'),
                 user=self.get_current_user(),
+                # Google One Tap 配置
+                google_one_tap_enabled=self.google_one_tap_enabled and 'google' in enabled_providers,
+                google_one_tap_auto_select=self.google_one_tap_auto_select,
+                google_one_tap_cancel_on_tap_outside=self.google_one_tap_cancel_on_tap_outside,
             )
 
         @self.app.route("/social/auth/<provider>")
@@ -443,6 +481,28 @@ class SocialAuthFlask:
     def get_button_configs(self) -> List[Dict[str, str]]:
         """获取所有启用提供者的按钮配置（用于前端渲染）"""
         return self.config.get_all_button_configs()
+
+    def enable_google_one_tap(
+        self,
+        auto_select: bool = False,
+        cancel_on_tap_outside: bool = True
+    ):
+        """
+        启用 Google One Tap 自动登录提示
+
+        Args:
+            auto_select: 是否自动选择已登录账号（无需用户点击）
+            cancel_on_tap_outside: 点击外部是否关闭提示
+        """
+        self.google_one_tap_enabled = True
+        self.google_one_tap_auto_select = auto_select
+        self.google_one_tap_cancel_on_tap_outside = cancel_on_tap_outside
+        logger.info(f"[SocialAuthFlask] Google One Tap enabled (auto_select={auto_select})")
+
+    def disable_google_one_tap(self):
+        """禁用 Google One Tap 自动登录提示"""
+        self.google_one_tap_enabled = False
+        logger.info("[SocialAuthFlask] Google One Tap disabled")
 
 
 # 便捷函数
